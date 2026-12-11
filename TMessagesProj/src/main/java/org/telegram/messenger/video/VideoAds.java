@@ -129,12 +129,18 @@ public class VideoAds {
         cached.evictAll();
     }
 
+// [CheshireGram] kill in-video (bulletin) ads: non-final flag so the body stays reachable.
+public static boolean NO_VIDEO_ADS = true;
+
 public static VideoAds make(
         int currentAccount,
         long dialogId,
         int msg_id,
         BulletinFactory bulletinFactory
     ) {
+        if (NO_VIDEO_ADS) {
+            return null;
+        }
         final VideoAdsLocation key = new VideoAdsLocation(currentAccount, dialogId);
         VideoAdsCache cache = cached.get(key);
         if (cache == null || cache.msgId != msg_id || System.currentTimeMillis() - cache.loadTime > 3 * 60 * 1000) {

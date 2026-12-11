@@ -5878,6 +5878,100 @@ public class Theme {
         refreshThemeColors(false, false);
     }
 
+    // [CheshireGram] Master switch for the OLED monochrome theme: pure-black surfaces, white accent,
+    // no shadows and no gradients in dark themes. Non-final on purpose: an early return with a
+    // compile-time-constant flag would make the rest of refreshThemeColors unreachable.
+    public static boolean OLED_MONO_THEME = true;
+
+    // [CheshireGram] Force the dark theme color table to a flat black-and-white look:
+    // surfaces -> #000000 (true OLED black), accent -> white, shadows -> transparent, gradients -> flat.
+    // Applied to the unpublished clone in refreshThemeColors, before currentColors = colors, so
+    // concurrent getColor() readers never see a half-filled table.
+    private static void applyOledMonochrome(SparseIntArray colors) {
+        if (!OLED_MONO_THEME || !currentTheme.isDark()) {
+            return;
+        }
+        // Pure-black surfaces (flat, no texture)
+        String[] black = {
+            "windowBackgroundWhite", "windowBackgroundGray", "dialogBackground", "dialogBackgroundGray",
+            "actionBarDefault", "actionBarActionModeDefault", "actionBarActionModeDefaultTop",
+            "actionBarDefaultSubmenuBackground", "chat_wallpaper", "graySection", "chats_menuBackground",
+            "chats_menuTopBackground", "inappPlayerBackground", "chat_emojiPanelBackground",
+            "chat_topPanelBackground", "chat_messagePanelBackground", "chat_goDownButton",
+            "player_background", "dialogGrayLine"
+        };
+        for (String name : black) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0xff000000);
+            }
+        }
+        // Out bubble: flat neutral dark grey (distinct from the pure-black field, but monochrome).
+        // Kept dark because the out-bubble text (chat_messageTextOut) is light in dark themes.
+        int outBubble = ThemeColors.stringKeyToInt("chat_outBubble");
+        if (outBubble >= 0) {
+            colors.put(outBubble, 0xff1f1f1f);
+        }
+        // White accent elements: delivery ticks, out metadata, seekbar/progress fills, out menus.
+        // These are the accent-tinted pieces a monochrome theme should read as white.
+        String[] white = {
+            "chat_outSentCheck", "chat_outSentCheckRead", "chat_outSentCheckReadSelected",
+            "chat_outSentCheckSelected", "chat_outSentClock", "chat_outSentClockSelected",
+            "chat_outTimeText", "chat_outTimeSelectedText", "chat_outViews", "chat_outViewsSelected",
+            "chat_outViaBotNameText", "chat_outMenu", "chat_outMenuSelected",
+            "chat_outMediaIcon", "chat_outMediaIconSelected", "chat_outInstant", "chat_outInstantSelected",
+            "chat_outAudioSeekbar", "chat_outAudioSeekbarFill", "chat_outAudioSeekbarSelected",
+            "chat_outAudioProgress", "chat_outAudioSelectedProgress",
+            "chat_outVoiceSeekbar", "chat_outVoiceSeekbarFill", "chat_outVoiceSeekbarSelected",
+            "chat_outFileProgress", "chat_outFileProgressSelected",
+            "chat_compact_outCheck", "chat_compact_outAccent", "chat_compact_outAccentIcon",
+            "chat_selectedBackground"
+        };
+        for (String name : white) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0xffffffff);
+            }
+        }
+        // Flat out bubble: kill its gradient stops and the animated crossfade (0 disables)
+        for (String name : new String[]{"chat_outBubbleGradient1", "chat_outBubbleGradient2", "chat_outBubbleGradient3", "chat_outBubbleGradientAnimated"}) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0);
+            }
+        }
+        // No shadows: fully transparent
+        String[] transparent = {
+            "chat_messagePanelShadow", "chat_inBubbleShadow", "chat_outBubbleShadow",
+            "chats_menuTopShadow", "chat_emojiPanelShadowLine", "dialogShadowLine",
+            "dialogCardShadow", "chat_compact_glassShadow"
+        };
+        for (String name : transparent) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0x00000000);
+            }
+        }
+        // No gradient wallpaper: rotation 0 -> static, solid black field
+        int rot = ThemeColors.stringKeyToInt("chat_wallpaper_gradient_rotation");
+        if (rot >= 0) {
+            colors.put(rot, 0);
+        }
+        // No premium gradients: collapse the stops to flat white so gradient strokes go monochrome
+        for (String name : new String[]{"premiumGradient1", "premiumGradient2", "premiumGradient3", "premiumGradient4",
+                "premiumCoinGradient1", "premiumCoinGradient2", "premiumStarGradient1", "premiumStarGradient2",
+                "premiumGradientBackground1", "premiumGradientBackground2", "premiumGradientBackground3", "premiumGradientBackground4"}) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0xffffffff);
+            }
+        }
+        // Flat icon gradients: draw accent icons with solid white instead of a gradient shader
+        if (currentTheme.isDark()) {
+            shouldDrawGradientIcons = false;
+        }
+    }
+
     public static void refreshThemeColors(boolean bg, boolean messages) {
         // build the new table aside and publish it at once: getColor() never sees a half-filled table, and the live
         // SparseIntArray is never mutated while it is being read (a concurrent put corrupts its key order)
@@ -5889,7 +5983,13 @@ public class Theme {
         }
         applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
         applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
+        // [CheshireGram] OLED monochrome: flatten the table after all fills, before publishing
+        applyOledMonochrome(colors);
         shouldDrawGradientIcons = gradientIcons;
+        // [CheshireGram] flat (non-gradient) accent icons in dark themes
+        if (OLED_MONO_THEME && currentTheme.isDark()) {
+            shouldDrawGradientIcons = false;
+        }
         currentColors = colors;
         if (!messages) {
             boolean async = !(LaunchActivity.getLastFragment() instanceof ChatActivity);

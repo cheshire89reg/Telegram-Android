@@ -19903,7 +19903,14 @@ public class MessagesController extends BaseController implements NotificationCe
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_REACTIONS_READ);
     }
 
+    // [CheshireGram] kill sponsored messages in channels/bots: a non-final flag keeps javac from
+    // constant-folding the guard, so the original body below stays reachable.
+    public static boolean NO_ADVERTISED_MESSAGES = true;
+
     public SponsoredMessagesInfo getSponsoredMessages(long dialogId) {
+        if (NO_ADVERTISED_MESSAGES) {
+            return null;
+        }
         SponsoredMessagesInfo info = sponsoredMessages.get(dialogId);
         if (info != null && (info.loading || Math.abs(SystemClock.elapsedRealtime() - info.loadTime) <= 5 * 60 * 1000)) {
             return info;

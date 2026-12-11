@@ -19,6 +19,9 @@ import java.util.ArrayList;
 
 public class NewsAds {
 
+    // [CheshireGram] kill feed ads: non-final flag so the guarded body stays reachable
+    public static boolean NO_FEED_ADS = true;
+
     /**
      * The ads constructor (the palette in News's left corner: label, weight, dots, button, shuffle). Hidden for now: the
      * style is chosen (Post, "Ad" regular with the dots, no button) and the getters below return it. true brings the
@@ -115,6 +118,10 @@ public class NewsAds {
 
         /** Asks for more ads, unless some wait, a request runs or the server had none this session. */
         public void load(int classGuid, Runnable onLoaded) {
+            // [CheshireGram] kill feed ads: non-final flag so the body stays reachable
+            if (NO_FEED_ADS) {
+                return;
+            }
             if (loading || exhausted || !pending.isEmpty()) return;
             loading = true;
             TL_feed.TL_feed_getSponsoredMessages req = new TL_feed.TL_feed_getSponsoredMessages();

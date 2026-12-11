@@ -5,8 +5,8 @@
             <gradient
                 android:type="linear"
                 android:angle="-45"
-                android:startColor="#FC5DDC"
-                android:endColor="#9484FF" />
+                android:startColor="#000000"
+                android:endColor="#000000" />
         </shape>
     </item>
     <item>
@@ -16,8 +16,8 @@
                 android:gradientRadius="65%p"
                 android:centerX="1"
                 android:centerY="0"
-                android:startColor="#ffF4817F"
-                android:endColor="#00F4817F" />
+                android:startColor="#000000"
+                android:endColor="#000000" />
         </shape>
     </item>
     <item>
@@ -27,9 +27,9 @@
                 android:gradientRadius="80%p"
                 android:centerX="0"
                 android:centerY="1"
-                android:startColor="#ff5381FE"
+                android:startColor="#000000"
                 android:centerColor="#925381FE"
-                android:endColor="#005381FE" />
+                android:endColor="#000000" />
         </shape>
     </item>
 </layer-list>
