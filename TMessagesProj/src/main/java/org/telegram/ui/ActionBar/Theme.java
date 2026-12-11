@@ -3876,6 +3876,11 @@ public class Theme {
                     editor.commit();
                 }
             }
+            // [CheshireGram] cut out the light theme entirely: always boot into a dark base theme
+            if (OLED_MONO_THEME && (applyingTheme == null || !applyingTheme.isDark())) {
+                applyingTheme = themeDarkBlue;
+                applyingTheme.currentAccentId = 9;
+            }
 
             theme = preferences.getString("nighttheme", null);
             if ("Default".equals(theme)) {
@@ -5434,6 +5439,13 @@ public class Theme {
         if (themeInfo == null) {
             return;
         }
+        // [CheshireGram] cut out the light theme entirely: any light base theme is redirected to the dark one
+        if (OLED_MONO_THEME && !nightTheme && !themeInfo.isDark()) {
+            ThemeInfo dark = currentNightTheme != null && currentNightTheme.isDark() ? currentNightTheme : themesDict.get("Dark Blue");
+            if (dark != null) {
+                themeInfo = dark;
+            }
+        }
         applyThemeGeneration++;
         ThemeEditorView editorView = ThemeEditorView.getInstance();
         if (editorView != null) {
@@ -5883,22 +5895,27 @@ public class Theme {
     // compile-time-constant flag would make the rest of refreshThemeColors unreachable.
     public static boolean OLED_MONO_THEME = true;
 
-    // [CheshireGram] Force the dark theme color table to a flat black-and-white look:
-    // surfaces -> #000000 (true OLED black), accent -> white, shadows -> transparent, gradients -> flat.
+    // [CheshireGram] Force the ENTIRE color table to a strict black-and-white monochrome look,
+    // regardless of which base theme is active (the light theme is effectively cut out):
+    // surfaces -> #000000 (true OLED black), text/accent -> white, shadows -> transparent, gradients -> flat.
     // Applied to the unpublished clone in refreshThemeColors, before currentColors = colors, so
     // concurrent getColor() readers never see a half-filled table.
     private static void applyOledMonochrome(SparseIntArray colors) {
-        if (!OLED_MONO_THEME || !currentTheme.isDark()) {
+        if (!OLED_MONO_THEME) {
             return;
         }
         // Pure-black surfaces (flat, no texture)
         String[] black = {
-            "windowBackgroundWhite", "windowBackgroundGray", "dialogBackground", "dialogBackgroundGray",
+            "windowBackgroundWhite", "windowBackgroundGray", "windowBackgroundWhite50Percent",
+            "windowBackgroundWhite60Percent", "windowBackgroundWhite75Percent", "windowBackgroundWhite85Percent",
+            "windowBackgroundWhite90Percent", "windowBackgroundWhite95Percent",
+            "dialogBackground", "dialogBackgroundGray", "dialogBackgroundWhite80Percent", "dialogBackgroundWhite",
             "actionBarDefault", "actionBarActionModeDefault", "actionBarActionModeDefaultTop",
             "actionBarDefaultSubmenuBackground", "chat_wallpaper", "graySection", "chats_menuBackground",
             "chats_menuTopBackground", "inappPlayerBackground", "chat_emojiPanelBackground",
             "chat_topPanelBackground", "chat_messagePanelBackground", "chat_goDownButton",
-            "player_background", "dialogGrayLine"
+            "player_background", "dialogGrayLine", "chat_listBackground", "chat_listBackgroundBottom",
+            "menuBackground", "chat_photoViewerBackground", "chat_photoViewerProgressBackground"
         };
         for (String name : black) {
             int key = ThemeColors.stringKeyToInt(name);
@@ -5906,14 +5923,59 @@ public class Theme {
                 colors.put(key, 0xff000000);
             }
         }
-        // Out bubble: flat neutral dark grey (distinct from the pure-black field, but monochrome).
-        // Kept dark because the out-bubble text (chat_messageTextOut) is light in dark themes.
+        // Input fields and cards: dark grey (distinct from the pure-black field, still monochrome)
+        String[] dark = {
+            "windowBackgroundWhiteInputField", "windowBackgroundWhiteInputFieldActivated",
+            "windowBackgroundWhite50PercentButton", "windowBackgroundWhiteButton",
+            "dialogGray1", "dialogGray2", "windowBackgroundWhiteGray50"
+        };
+        for (String name : dark) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0xff1a1a1a);
+            }
+        }
+        // Out bubble: flat neutral dark grey
         int outBubble = ThemeColors.stringKeyToInt("chat_outBubble");
         if (outBubble >= 0) {
             colors.put(outBubble, 0xff1f1f1f);
         }
-        // White accent elements: delivery ticks, out metadata, seekbar/progress fills, out menus.
-        // These are the accent-tinted pieces a monochrome theme should read as white.
+        // White text (was black/gray on the light base)
+        String[] whiteText = {
+            "windowBackgroundWhiteBlackText", "windowBackgroundWhiteBlackText2", "windowBackgroundWhiteBlackText50Percent",
+            "windowBackgroundWhiteGrayText", "windowBackgroundWhiteGrayText2", "windowBackgroundWhiteGrayText3",
+            "windowBackgroundWhiteGrayText4", "windowBackgroundWhiteGrayText5", "windowBackgroundWhiteGrayText6",
+            "windowBackgroundWhiteHintText", "windowBackgroundWhiteBlueText", "windowBackgroundWhiteBlueText2",
+            "windowBackgroundWhiteBlueText3", "windowBackgroundWhiteBlueText4", "windowBackgroundWhiteSubmenuText",
+            "windowBackgroundWhiteMenuItemText", "windowBackgroundWhiteSubtitle", "windowBackgroundWhiteTitleText",
+            "actionBarDefaultTitle", "actionBarDefaultSubtitle", "actionBarDefaultText",
+            "dialogText", "dialogTextGray", "dialogTextGray2", "dialogTextPrimaryColor", "menuText",
+            "chats_listText", "chats_listText2", "chats_listText3", "chats_dateText", "chats_dateText2",
+            "chats_unreadBadgeText", "chats_unreadBadgeTextSelected",
+            "chat_inTimeText", "chat_inTimeSelectedText", "chat_inViews", "chat_inViewsSelected",
+            "chat_inViaBotNameText", "chat_messageText", "chat_messageText2",
+            "chat_inMenu", "chat_inMenuSelected", "chat_inMediaIcon", "chat_inMediaIconSelected",
+            "chat_inInstant", "chat_inInstantSelected", "chat_inAudioSeekbar", "chat_inAudioSeekbarFill",
+            "chat_inAudioSeekbarSelected", "chat_inAudioProgress", "chat_inAudioSelectedProgress",
+            "chat_inVoiceSeekbar", "chat_inVoiceSeekbarFill", "chat_inVoiceSeekbarSelected",
+            "chat_inFileProgress", "chat_inFileProgressSelected",
+            "chat_messageTextOut", "chat_messageReplyDivider", "chat_inReplyDivider", "chat_inReplyDivider2",
+            "chat_compact_inCheck", "chat_compact_inAccent", "chat_compact_inAccentIcon",
+            "chat_emojiPanelText", "chat_emojiCategoryIcon", "chat_emojiPanelRecentlyText",
+            "video_viewSubtitle", "inappPlayerText", "inappPlayerCaption",
+            "featuredStickers_buttonText", "checkboxSquareUnchecked", "checkboxSquareCheck",
+            "chat_photoViewerCloseButtonIcon", "chat_photoViewerCloseButtonSelectedIcon",
+            "chat_photoViewerIcon", "chat_photoViewerSelectedIcon",
+            "windowBackgroundWhiteCheckbox", "windowBackgroundWhiteCheckboxChecked",
+            "chats_actionBackground"
+        };
+        for (String name : whiteText) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0xffffffff);
+            }
+        }
+        // White accent elements: delivery ticks, out metadata, seekbar/progress fills, out menus
         String[] white = {
             "chat_outSentCheck", "chat_outSentCheckRead", "chat_outSentCheckReadSelected",
             "chat_outSentCheckSelected", "chat_outSentClock", "chat_outSentClockSelected",
@@ -5925,7 +5987,17 @@ public class Theme {
             "chat_outVoiceSeekbar", "chat_outVoiceSeekbarFill", "chat_outVoiceSeekbarSelected",
             "chat_outFileProgress", "chat_outFileProgressSelected",
             "chat_compact_outCheck", "chat_compact_outAccent", "chat_compact_outAccentIcon",
-            "chat_selectedBackground"
+            "chat_selectedBackground",
+            // accent button family (blue -> white): intro "Start", featured stickers, service buttons
+            "featuredStickers_addButton", "featuredStickers_addButton2", "featuredStickers_addButtonPressed",
+            "windowBackgroundWhiteButtonPressed", "windowBackgroundWhiteMenuItemActiveIcon",
+            "windowBackgroundWhiteMenuItemSelectedText", "windowBackgroundWhiteMenuItemSelectedSubmenuText",
+            "menuSelectedText", "menuSelectedIcon", "menuSelectedIcon2", "menuSelectedSubmenuIcon",
+            "chats_actionPressedBackground", "chats_selectedBackground", "chats_actionIcon", "chats_actionIcon2",
+            "chats_searchIcon", "chats_dateDivider", "chats_dateDividerText",
+            "chat_inSentCheck", "chat_inSentCheckRead",
+            "serviceNotificationButton", "serviceNotificationButton2", "serviceNotificationButtonText",
+            "windowBackgroundWhiteButtonSecondary"
         };
         for (String name : white) {
             int key = ThemeColors.stringKeyToInt(name);
@@ -5933,11 +6005,42 @@ public class Theme {
                 colors.put(key, 0xffffffff);
             }
         }
-        // Flat out bubble: kill its gradient stops and the animated crossfade (0 disables)
-        for (String name : new String[]{"chat_outBubbleGradient1", "chat_outBubbleGradient2", "chat_outBubbleGradient3", "chat_outBubbleGradientAnimated"}) {
+        // White pressed/selected backgrounds: mid grey (monochrome highlight on black)
+        String[] pressed = {
+            "windowBackgroundWhiteItemBackground", "windowBackgroundWhiteItemBackgroundActive",
+            "windowBackgroundWhiteItemBackgroundPressed", "windowBackgroundWhiteItemBackgroundChecked",
+            "windowBackgroundWhiteButtonSelected", "windowBackgroundWhiteSubtitleBackground",
+            "windowBackgroundWhite50PercentTop", "windowBackgroundWhite50PercentBottom",
+            "windowBackgroundWhite60PercentTop", "windowBackgroundWhite60PercentBottom",
+            "windowBackgroundWhite75PercentTop", "windowBackgroundWhite75PercentBottom",
+            "windowBackgroundWhite85PercentTop", "windowBackgroundWhite85PercentBottom",
+            "windowBackgroundWhite90PercentTop", "windowBackgroundWhite90PercentBottom",
+            "windowBackgroundWhite95PercentTop", "windowBackgroundWhite95PercentBottom",
+            "dialogBackgroundWhite80PercentTop", "dialogBackgroundWhite80PercentBottom",
+            "chats_listMenuBackground", "chats_listMenuBackgroundTop", "chats_listMenuBackgroundBottom",
+            "chat_messagePanelBackgroundTop", "chat_messagePanelBackgroundBottom",
+            "menuBackground", "menuBackgroundTop", "menuBackgroundBottom",
+            "chat_topPanelBackgroundTop", "chat_topPanelBackgroundBottom",
+            "graySectionTop", "graySectionBottom", "chats_menuBackgroundBottom",
+            "chats_dateBackground", "windowBackgroundWhiteButtonSecondaryPressed"
+        };
+        for (String name : pressed) {
             int key = ThemeColors.stringKeyToInt(name);
             if (key >= 0) {
-                colors.put(key, 0);
+                colors.put(key, 0xff141414);
+            }
+        }
+        // Dividers/lines: dark grey hairlines
+        String[] lines = {
+            "windowBackgroundWhiteLine1", "windowBackgroundWhiteLine2", "windowBackgroundWhiteLine3",
+            "windowBackgroundWhiteLine4", "dialogGrayLine", "chats_listDivider",
+            "chats_listDivider2", "chats_listDivider3", "chats_listDivider4",
+            "chat_inBubbleCorner", "chat_inBubbleCornerShadow", "chat_messageTextLink", "chat_messageTextLink2"
+        };
+        for (String name : lines) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0xff2a2a2a);
             }
         }
         // No shadows: fully transparent
@@ -5950,6 +6053,13 @@ public class Theme {
             int key = ThemeColors.stringKeyToInt(name);
             if (key >= 0) {
                 colors.put(key, 0x00000000);
+            }
+        }
+        // Kill gradients: the 0-value pattern stops are disabled by the renderer
+        for (String name : new String[]{"chat_outBubbleGradient1", "chat_outBubbleGradient2", "chat_outBubbleGradient3", "chat_outBubbleGradientAnimated"}) {
+            int key = ThemeColors.stringKeyToInt(name);
+            if (key >= 0) {
+                colors.put(key, 0);
             }
         }
         // No gradient wallpaper: rotation 0 -> static, solid black field
@@ -5967,9 +6077,7 @@ public class Theme {
             }
         }
         // Flat icon gradients: draw accent icons with solid white instead of a gradient shader
-        if (currentTheme.isDark()) {
-            shouldDrawGradientIcons = false;
-        }
+        shouldDrawGradientIcons = false;
     }
 
     public static void refreshThemeColors(boolean bg, boolean messages) {
