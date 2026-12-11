@@ -159,6 +159,13 @@ public class Theme {
     public static final int default_shadow_color = ColorUtils.setAlphaComponent(Color.BLACK, 27);
     public static boolean disallowChangeServiceMessageColor;
 
+    // [CheshireGram] Master switch for the OLED monochrome theme: pure-black surfaces, white accent,
+    // no shadows and no gradients. Declared near the top of the class: it is referenced from
+    // Theme.init() (theme selection at startup), so it must be declared before that use or javac
+    // rejects the forward reference. Non-final on purpose: an early return with a
+    // compile-time-constant flag would make the rest of refreshThemeColors unreachable.
+    public static boolean OLED_MONO_THEME = true;
+
     public static void applyDefaultShadow(Paint paint) {
         paint.setShadowLayer(dpf2(1), 0, dpf2(0.33f), default_shadow_color);
     }
@@ -5889,11 +5896,6 @@ public class Theme {
     public static void refreshThemeColors() {
         refreshThemeColors(false, false);
     }
-
-    // [CheshireGram] Master switch for the OLED monochrome theme: pure-black surfaces, white accent,
-    // no shadows and no gradients in dark themes. Non-final on purpose: an early return with a
-    // compile-time-constant flag would make the rest of refreshThemeColors unreachable.
-    public static boolean OLED_MONO_THEME = true;
 
     // [CheshireGram] Force the ENTIRE color table to a strict black-and-white monochrome look,
     // regardless of which base theme is active (the light theme is effectively cut out):
